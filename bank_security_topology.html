@@ -1,0 +1,1181 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Architecture Sécurisée Bancaire — NIS2 • Bank Al-Maghrib • DGSSI</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&display=swap');
+
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { background:#03080f; height:100vh; font-family:'Share Tech Mono', monospace; overflow:hidden; display:flex; }
+
+:root {
+  --gold: #c9a84c;
+  --gold-dim: #8a6f2e;
+  --cyan: #00d4ff;
+  --cyan-dim: #005f72;
+  --red: #ff3b3b;
+  --green: #00e58a;
+  --orange: #ff8c00;
+  --purple: #a855f7;
+  --bg: #03080f;
+  --bg2: #060d18;
+  --border: rgba(201,168,76,0.15);
+}
+
+/* ── SIDEBAR ── */
+#sidebar {
+  width:260px; min-width:260px; height:100vh;
+  background:linear-gradient(180deg, #04090f 0%, #060c16 100%);
+  border-right:1px solid var(--border);
+  display:flex; flex-direction:column;
+  overflow:hidden; flex-shrink:0; z-index:10;
+  transition: width 0.4s cubic-bezier(0.4,0,0.2,1), min-width 0.4s cubic-bezier(0.4,0,0.2,1), opacity 0.3s;
+}
+#sidebar.collapsed { width:0; min-width:0; opacity:0; pointer-events:none; }
+
+/* ── TOGGLE BTN ── */
+#toggle-btn {
+  position:fixed; top:50%; left:260px;
+  transform:translateY(-50%);
+  z-index:200; width:22px; height:80px;
+  background:linear-gradient(180deg, rgba(201,168,76,0.1), rgba(0,212,255,0.1));
+  border:1px solid var(--gold); border-left:none;
+  border-radius:0 10px 10px 0;
+  color:var(--gold); cursor:pointer;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+  transition: left 0.4s cubic-bezier(0.4,0,0.2,1), background 0.2s, box-shadow 0.2s;
+  box-shadow:3px 0 20px rgba(201,168,76,0.15);
+}
+#toggle-btn:hover {
+  background:linear-gradient(180deg, rgba(201,168,76,0.3), rgba(0,212,255,0.2));
+  box-shadow:4px 0 30px rgba(201,168,76,0.4);
+  width:26px;
+}
+body.sb-hidden #toggle-btn { left:0; }
+body:not(.sb-hidden) #toggle-btn { left:260px; }
+#toggle-btn .arr { font-size:12px; transition:transform 0.4s; }
+body.sb-hidden #toggle-btn .arr { transform:rotate(180deg); }
+#toggle-btn .lbl { font-size:6px; letter-spacing:2px; writing-mode:vertical-rl; opacity:0.6; font-family:'Rajdhani',sans-serif; }
+
+/* ── CANVAS AREA ── */
+#canvas-area {
+  flex:1; overflow:hidden; position:relative;
+  display:flex; align-items:flex-start; justify-content:center;
+}
+canvas { display:block; cursor:grab; image-rendering:crisp-edges; }
+
+/* ── SIDEBAR CONTENT ── */
+.sb-header {
+  padding:14px 14px 10px;
+  border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.sb-title {
+  font-family:'Rajdhani',sans-serif;
+  font-size:15px; font-weight:700;
+  color:var(--gold); letter-spacing:2px;
+  line-height:1.3; margin-bottom:4px;
+}
+.sb-sub { font-size:8px; color:#4a6a8a; letter-spacing:1px; line-height:1.5; }
+.norm-badges { display:flex; gap:4px; flex-wrap:wrap; margin-top:8px; }
+.badge {
+  font-size:7px; padding:2px 6px; border-radius:3px;
+  border:1px solid; letter-spacing:0.5px; font-family:'Rajdhani',sans-serif; font-weight:600;
+}
+.badge-gold { border-color:var(--gold); color:var(--gold); background:rgba(201,168,76,0.08); }
+.badge-cyan { border-color:var(--cyan); color:var(--cyan); background:rgba(0,212,255,0.08); }
+.badge-green { border-color:var(--green); color:var(--green); background:rgba(0,229,138,0.08); }
+
+/* ── ATTACK PANEL ── */
+.sb-attacks { padding:10px 12px; border-bottom:1px solid var(--border); flex-shrink:0; }
+.sb-section-title {
+  font-family:'Rajdhani',sans-serif; font-size:10px; font-weight:700;
+  color:var(--red); letter-spacing:2px; margin-bottom:8px;
+  display:flex; align-items:center; gap:6px;
+}
+.sb-section-title::after { content:''; flex:1; height:1px; background:rgba(255,59,59,0.2); }
+
+select.atk-select {
+  width:100%; background:#060d18; border:1px solid rgba(201,168,76,0.2);
+  color:#c8d8e8; padding:6px 8px; font:9px 'Share Tech Mono',monospace;
+  border-radius:4px; cursor:pointer; outline:none;
+  transition:border-color 0.2s;
+}
+select.atk-select:hover { border-color:var(--gold); }
+
+.atk-btn {
+  display:block; width:100%; padding:9px;
+  margin-top:8px;
+  background:linear-gradient(135deg, rgba(255,59,59,0.1), rgba(255,59,59,0.05));
+  border:1px solid rgba(255,59,59,0.4);
+  color:var(--red); font:700 10px 'Rajdhani',sans-serif;
+  letter-spacing:2px; cursor:pointer; border-radius:4px;
+  transition:all 0.2s;
+}
+.atk-btn:hover { background:rgba(255,59,59,0.2); box-shadow:0 0 20px rgba(255,59,59,0.3); }
+.atk-btn:disabled { opacity:0.4; cursor:not-allowed; }
+
+#atk-status { margin-top:6px; font-size:8px; color:#4a6a8a; min-height:14px; line-height:1.4; }
+
+/* ── LEGEND ── */
+.sb-legend { padding:8px 12px; border-bottom:1px solid var(--border); flex-shrink:0; }
+.leg { display:flex; align-items:center; gap:7px; margin:4px 0; font-size:8px; color:#6a8aaa; }
+.lc { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+
+/* ── LOG ── */
+.sb-log-title { padding:5px 12px 3px; font-size:8px; color:var(--cyan); letter-spacing:1.5px; border-top:1px solid var(--border); flex-shrink:0; }
+#log-console {
+  flex:1; overflow-y:auto; padding:6px 10px;
+  font:8px 'Share Tech Mono',monospace; min-height:0;
+  scrollbar-width:thin; scrollbar-color:rgba(201,168,76,0.2) transparent;
+}
+.ll { margin:3px 0; line-height:1.5; }
+.ll-ok { color:var(--green); }
+.ll-warn { color:var(--orange); }
+.ll-block { color:var(--red); }
+.ll-info { color:var(--cyan); }
+.ll-soc { color:#f43f5e; }
+.ll-gold { color:var(--gold); }
+
+/* ── PILIERS BAR ── */
+#pillars-bar {
+  position:fixed; bottom:16px; left:50%; transform:translateX(-50%);
+  background:rgba(3,8,15,0.96); border:1px solid rgba(201,168,76,0.2);
+  border-radius:40px; padding:8px 22px;
+  display:flex; gap:22px; z-index:100;
+  backdrop-filter:blur(10px);
+  box-shadow:0 0 40px rgba(0,0,0,0.6), 0 0 60px rgba(201,168,76,0.06);
+}
+.pillar {
+  display:flex; align-items:center; gap:6px;
+  color:#4a6a8a; font-size:10px; cursor:help;
+  transition:all 0.2s; white-space:nowrap;
+  font-family:'Rajdhani',sans-serif; font-weight:600; letter-spacing:1px;
+}
+.pillar:hover { color:var(--gold); transform:translateY(-2px); }
+.pillar-icon { font-size:14px; }
+
+/* ── ZOOM ── */
+#zoom-bar {
+  position:fixed; right:16px; bottom:16px;
+  background:rgba(3,8,15,0.92); border:1px solid rgba(201,168,76,0.2);
+  border-radius:30px; padding:6px 14px;
+  display:flex; gap:8px; z-index:100;
+  backdrop-filter:blur(6px);
+}
+.zbtn {
+  color:var(--gold); font-size:16px; cursor:pointer;
+  width:26px; height:26px; display:flex; align-items:center; justify-content:center;
+  border-radius:50%; transition:all 0.2s; border:1px solid transparent;
+}
+.zbtn:hover { background:rgba(201,168,76,0.15); border-color:var(--gold); }
+
+/* ── ALERT POPUP ── */
+#overlay { position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:998; display:none; backdrop-filter:blur(4px); }
+#alert-box {
+  position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
+  z-index:999; background:linear-gradient(135deg,#04090f,#060d1a);
+  border:2px solid var(--red); border-radius:12px;
+  padding:28px 36px; text-align:center; display:none;
+  box-shadow:0 0 100px rgba(255,59,59,0.4);
+  min-width:440px; max-width:520px;
+  font-family:'Share Tech Mono',monospace;
+}
+.alert-icon { font-size:44px; margin-bottom:10px; }
+#alert-title { color:var(--red); font-family:'Rajdhani',sans-serif; font-size:22px; font-weight:700; letter-spacing:2px; }
+#alert-norm { color:var(--gold); font-size:10px; margin:6px 0; letter-spacing:1px; }
+.ptags { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin:12px 0; }
+.ptag { background:rgba(0,212,255,0.08); border:1px solid var(--cyan); border-radius:20px; padding:4px 12px; font-size:9px; color:var(--cyan); font-family:'Rajdhani',sans-serif; font-weight:600; }
+#alert-body { color:#8ab4cc; font-size:10px; line-height:1.7; text-align:left; background:rgba(0,0,0,0.5); padding:14px; border-radius:6px; margin:14px 0; white-space:pre-line; border-left:3px solid var(--gold); }
+.alert-close { background:rgba(255,59,59,0.1); border:1px solid var(--red); color:var(--red); padding:9px 28px; cursor:pointer; font:700 11px 'Rajdhani',monospace; border-radius:4px; letter-spacing:2px; transition:all 0.2s; }
+.alert-close:hover { background:rgba(255,59,59,0.25); }
+
+#flash { position:fixed; inset:0; z-index:400; pointer-events:none; background:rgba(255,59,59,0); transition:background 0.08s; }
+#tooltip {
+  position:fixed; display:none; z-index:997;
+  background:rgba(3,8,15,0.98); border:1px solid;
+  border-radius:8px; padding:14px 18px; pointer-events:none;
+  font:11px 'Share Tech Mono',monospace; color:#c8d8e8; max-width:360px; line-height:1.7;
+  box-shadow:0 0 50px rgba(0,0,0,0.8);
+  backdrop-filter:blur(8px);
+}
+</style>
+</head>
+<body>
+
+<!-- TOGGLE -->
+<button id="toggle-btn" onclick="toggleSB()">
+  <span class="arr">◀</span>
+  <span class="lbl">PANEL</span>
+</button>
+
+<!-- SIDEBAR -->
+<div id="sidebar">
+  <div class="sb-header">
+    <div class="sb-title">🏦 BANQUE<br>ARCHITECTURE SÉCURITÉ</div>
+    <div class="sb-sub">NIS2 • Bank Al-Maghrib • DGSSI<br>Topologie Zero-Trust • IEC 27001</div>
+    <div class="norm-badges">
+      <span class="badge badge-gold">NIS2</span>
+      <span class="badge badge-cyan">BAM</span>
+      <span class="badge badge-green">DGSSI</span>
+      <span class="badge badge-gold">PCI-DSS</span>
+      <span class="badge badge-cyan">3D-Secure</span>
+      <span class="badge badge-green">ISO 27001</span>
+    </div>
+  </div>
+
+  <div class="sb-attacks">
+    <div class="sb-section-title">⚔ SIMULATION ATTAQUES</div>
+    <select class="atk-select" id="atk-type">
+      <option value="phishing">🎣 Phishing → Vol credentials ★★★★★</option>
+      <option value="ransomware">🔐 Ransomware Core Banking ★★★★★</option>
+      <option value="api_abuse">🔌 Abus API Externe ★★★★☆</option>
+      <option value="insider">👤 Menace Interne / Insider ★★★★☆</option>
+      <option value="ddos_swift">💥 DDoS Infra SWIFT/Paiement ★★★☆☆</option>
+    </select>
+    <button class="atk-btn" id="launch-btn" onclick="launchAtk()">▶ SIMULER L'ATTAQUE</button>
+    <div id="atk-status"></div>
+  </div>
+
+  <div class="sb-legend">
+    <div style="color:var(--gold);font-family:'Rajdhani',sans-serif;font-size:9px;font-weight:700;letter-spacing:1.5px;margin-bottom:5px;">ZONES RÉSEAU</div>
+    <div class="leg"><span class="lc" style="background:#6b7280"></span> Internet / Clients</div>
+    <div class="leg"><span class="lc" style="background:#ef4444"></span> Pare-feu périmétrique HA</div>
+    <div class="leg"><span class="lc" style="background:#f59e0b"></span> DMZ Externe (Services exposés)</div>
+    <div class="leg"><span class="lc" style="background:#f97316"></span> Pare-feu Interne (DMZ→LAN)</div>
+    <div class="leg"><span class="lc" style="background:#00c8ff"></span> LAN Utilisateurs / IT</div>
+    <div class="leg"><span class="lc" style="background:#a855f7"></span> Pare-feu Core Banking</div>
+    <div class="leg"><span class="lc" style="background:#00ff9d"></span> Core Banking (Isolé)</div>
+    <div class="leg"><span class="lc" style="background:#c9a84c"></span> PKI / AAA / OOB Mgmt</div>
+    <div class="leg"><span class="lc" style="background:#f43f5e"></span> SOC / SIEM (Infogéré)</div>
+  </div>
+
+  <div class="sb-log-title">📋 JOURNAL SOC TEMPS RÉEL</div>
+  <div id="log-console">
+    <div id="log-body">
+      <div class="ll ll-gold">[INIT] Architecture Bancaire NIS2 active</div>
+      <div class="ll ll-ok">[OK] FW Périmétrique HA — Synchro états</div>
+      <div class="ll ll-ok">[OK] DMZ Externe — 5 services exposés</div>
+      <div class="ll ll-ok">[OK] Bastion SSH — MFA + session recording</div>
+      <div class="ll ll-ok">[OK] Core Banking — Cluster HA + LB</div>
+      <div class="ll ll-ok">[OK] VPN IPSec/SSL — MFA actif</div>
+      <div class="ll ll-ok">[OK] SOC infogéré — SIEM corrélation 24/7</div>
+      <div class="ll ll-warn">[⚠] TLS 1.3 • mutual auth • 3D-Secure ON</div>
+      <div class="ll ll-info">[INFO] OAuth2 + OpenID Connect actifs</div>
+    </div>
+  </div>
+</div>
+
+<!-- CANVAS -->
+<div id="canvas-area">
+  <canvas id="cv"></canvas>
+</div>
+
+<!-- PILIERS -->
+<div id="pillars-bar">
+  <div class="pillar" title="Confidentialité : TLS 1.3, PKI, Chiffrement données sensibles, cloisonnement réseau"><span class="pillar-icon">🔒</span>CONFIDENTIALITÉ</div>
+  <div class="pillar" title="Intégrité : WAF, Signatures numériques, 3D-Secure, Logs immuables"><span class="pillar-icon">✓</span>INTÉGRITÉ</div>
+  <div class="pillar" title="Disponibilité : Clustering HA, Load Balancing, Anti-DDoS, PRA/PCA"><span class="pillar-icon">⏱</span>DISPONIBILITÉ</div>
+  <div class="pillar" title="Authentification : MFA, IPSec/SSL VPN, OAuth2, OpenID, mutual TLS"><span class="pillar-icon">🔐</span>AUTHENTIFICATION</div>
+  <div class="pillar" title="Non-répudiation : Logs horodatés, Audit trail, Signatures, SIEM"><span class="pillar-icon">📝</span>NON-RÉPUDIATION</div>
+  <div class="pillar" title="Détection : SIEM infogéré, IDS/IPS, WAF, SOC 24/7, Honeypot"><span class="pillar-icon">👁</span>DÉTECTION</div>
+</div>
+
+<!-- ZOOM -->
+<div id="zoom-bar">
+  <div class="zbtn" onclick="zIn()" title="Zoom +">＋</div>
+  <div class="zbtn" onclick="zOut()" title="Zoom -">－</div>
+  <div class="zbtn" onclick="zReset()" title="Reset">⟲</div>
+</div>
+
+<div id="flash"></div>
+<div id="overlay"></div>
+<div id="alert-box">
+  <div class="alert-icon">🏦</div>
+  <div id="alert-title">ATTAQUE BLOQUÉE</div>
+  <div id="alert-norm">MESURE NIS2 / BAM ACTIVÉE</div>
+  <div class="ptags" id="alert-ptags"></div>
+  <div id="alert-body"></div>
+  <button class="alert-close" onclick="closeAlert()">✓ ACQUITTER</button>
+</div>
+<div id="tooltip"></div>
+
+<script>
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const tip = document.getElementById('tooltip');
+
+const W = 2600, H = 1600;
+cv.width = W; cv.height = H;
+const cx = W / 2;
+
+let scale=1, panX=0, panY=0, dragging=false, lx, ly;
+
+// ══════════════════════════════════════════════════════════════════════════
+// ARCHITECTURE BANCAIRE COMPLÈTE
+// Basée sur les réponses : DMZ multi-niveaux, 3 FW, Core Banking isolé,
+// VPN IPSec+SSL, SOC infogéré, TLS 1.3, mutual auth, OAuth2, 3D-Secure
+// ══════════════════════════════════════════════════════════════════════════
+
+const N = {
+
+  // ── INTERNET / CLIENTS ───────────────────────────────────────────────
+  clients: {
+    x:cx, y:55, icon:'🌍', color:'#6b7280', bg:'#0f1318',
+    label:'Clients / Internet\nMobile • Web • Partners',
+    ip:'0.0.0.0/0',
+    role:'Clients bancaires, API partenaires, collaborateurs distants',
+    pillars:['Disponibilité'],
+    defense:'Filtrage BGP amont • Anti-DDoS volumétrique • Anycast',
+    ref:'NIS2 Art.21 • BAM Circ. 6/2017'
+  },
+  isp_a: {
+    x:cx-200, y:130, icon:'📡', color:'#6b7280', bg:'#0f1318', small:true,
+    label:'ISP A\nFibres', ip:'BGP AS100',
+    role:'Lien primaire Internet — Fibre opérateur A',
+    pillars:['Disponibilité'],
+    defense:'Dual-ISP redondant • BGP failover automatique',
+    ref:'Haute disponibilité NIS2 Art.21.2.f'
+  },
+  isp_b: {
+    x:cx+200, y:130, icon:'📡', color:'#6b7280', bg:'#0f1318', small:true,
+    label:'ISP B\nFibres', ip:'BGP AS200',
+    role:'Lien secondaire Internet — Fibre opérateur B',
+    pillars:['Disponibilité'],
+    defense:'Dual-ISP • Failover <30s',
+    ref:'Résilience réseau'
+  },
+
+  // ── PARE-FEU PÉRIMÉTRIQUE HA ─────────────────────────────────────────
+  fw_ext1: {
+    x:cx-170, y:220, icon:'🔥', color:'#ef4444', bg:'#1a0505',
+    label:'FW-EXT-1\nFortiGate NGFW', ip:'203.0.113.1',
+    role:'Pare-feu périmétrique primaire — Anti-DDoS intégré',
+    pillars:['Disponibilité','Authentification','Intégrité'],
+    defense:'NGFW • IPS • Anti-DDoS • SSL Inspection • GeoIP • BGP Flowspec',
+    ref:'Toutes cnx externes passent ici — NIS2 Art.21.2.a'
+  },
+  fw_ext2: {
+    x:cx+170, y:220, icon:'🔥', color:'#ef4444', bg:'#1a0505',
+    label:'FW-EXT-2\nFortiGate NGFW', ip:'203.0.113.2',
+    role:'Pare-feu périmétrique secondaire — Standby HA actif',
+    pillars:['Disponibilité'],
+    defense:'HA Active-Passive • Sync état • Failover <1s',
+    ref:'Résilience périmètre'
+  },
+  lb_ext: {
+    x:cx, y:220, icon:'⚖️', color:'#ef4444', bg:'#1a0505', small:true,
+    label:'LB Ext.\nF5 BIG-IP', ip:'203.0.113.10',
+    role:'Load Balancer externe — Distribution trafic entrant',
+    pillars:['Disponibilité'],
+    defense:'SSL Offload • DDoS L7 • WAF intégré • Health checks',
+    ref:'BAM — Continuité de service'
+  },
+
+  // ── DMZ EXTERNE ──────────────────────────────────────────────────────
+  sw_dmz: {
+    x:cx, y:330, icon:'⬡', color:'#f59e0b', bg:'#160f00', small:true,
+    label:'SW-DMZ', ip:'10.0.0.254',
+    role:'Switch de distribution DMZ Externe',
+    pillars:['Intégrité'],
+    defense:'Port-security • 802.1X • DHCP Snooping • VLAN tagging',
+    ref:'Isolation services exposés'
+  },
+  // Services exposés DMZ (selon réponse Q1)
+  web_app: {
+    x:cx-900, y:430, icon:'🌐', color:'#f59e0b', bg:'#160f00',
+    label:'Web/App\nServeur', ip:'10.0.1.10',
+    role:'Serveur Web bancaire — Site clients et portail',
+    pillars:['Confidentialité','Intégrité'],
+    defense:'TLS 1.3 • HSTS • CSP • HTTPS uniquement • WAF devant',
+    ref:'NIS2 Art.21.2.d — Chiffrement obligatoire'
+  },
+  waf: {
+    x:cx-700, y:430, icon:'🛡️', color:'#f59e0b', bg:'#160f00',
+    label:'WAF\nF5 ASM', ip:'10.0.1.5',
+    role:'Web Application Firewall — Protection couche 7',
+    pillars:['Intégrité','Détection'],
+    defense:'OWASP Top 10 • SQLi/XSS/CSRF • Virtual Patching • Bot detection',
+    ref:'PCI-DSS 6.6 — Protection apps web'
+  },
+  api_gw: {
+    x:cx-500, y:430, icon:'🔌', color:'#f59e0b', bg:'#160f00',
+    label:'API Gateway\nKong/AWS', ip:'10.0.1.20',
+    role:'Passerelle API externe — APIs bancaires exposées',
+    pillars:['Authentification','Intégrité'],
+    defense:'OAuth 2.0 • Rate limiting • mTLS • API keys • JWT validation',
+    ref:'Open Banking • NIS2 Art.21.2.i'
+  },
+  proxy_rev: {
+    x:cx-300, y:430, icon:'🔄', color:'#f59e0b', bg:'#160f00',
+    label:'Reverse Proxy\nNginx/HAProxy', ip:'10.0.1.30',
+    role:'Proxy inverse — Masquage infrastructure interne',
+    pillars:['Confidentialité','Intégrité'],
+    defense:'Header stripping • TLS termination • Content filtering',
+    ref:'Masquage topologie interne'
+  },
+  mail_gw: {
+    x:cx-100, y:430, icon:'📧', color:'#f59e0b', bg:'#160f00',
+    label:'Mail Gateway\nAnti-phishing', ip:'10.0.1.40',
+    role:'Passerelle e-mail sécurisée — Anti-phishing bancaire',
+    pillars:['Intégrité','Détection'],
+    defense:'SPF/DKIM/DMARC • Anti-phishing ML • Sandbox pièces jointes',
+    ref:'Vecteur #1 attaques bancaires'
+  },
+  bastion: {
+    x:cx+100, y:430, icon:'🏰', color:'#f59e0b', bg:'#160f00',
+    label:'Bastion/Jump\nPAM Server', ip:'10.0.1.50',
+    role:'Serveur Bastion — Point d\'accès administration centralisé',
+    pillars:['Authentification','Non-répudiation'],
+    defense:'MFA obligatoire • Session recording • Privileged Access Mgmt • Just-in-time',
+    ref:'NIS2 Art.21.2.i — Accès privilégiés'
+  },
+  vpn_gw: {
+    x:cx+300, y:430, icon:'🔑', color:'#f59e0b', bg:'#160f00',
+    label:'VPN Gateway\nIPSec + SSL', ip:'10.0.1.60',
+    role:'Concentrateur VPN — IPSec postes sensibles + SSL nomades',
+    pillars:['Authentification','Confidentialité'],
+    defense:'IPSec IKEv2 sites critiques • SSL VPN nomades • MFA RADIUS • Certificats PKI',
+    ref:'NIS2 Art.21.2.i — Accès distants Q6'
+  },
+  ddos_scrub: {
+    x:cx+500, y:430, icon:'🌊', color:'#f59e0b', bg:'#160f00',
+    label:'Anti-DDoS\nScrubbing', ip:'10.0.1.70',
+    role:'Centre de scrubbing DDoS — Mitigation volumétrique',
+    pillars:['Disponibilité'],
+    defense:'Volumétrique L3/L4 • Applicatif L7 • BGP Blackhole • Anycast',
+    ref:'Continuité service bancaire'
+  },
+  siem_dmz: {
+    x:cx+700, y:430, icon:'📊', color:'#f59e0b', bg:'#160f00',
+    label:'Collecteur\nSIEM', ip:'10.0.1.80',
+    role:'Collecteur SIEM DMZ — Agrégation logs services exposés',
+    pillars:['Détection','Non-répudiation'],
+    defense:'Logs normalisés • Forward SOC infogéré • Rétention 12 mois',
+    ref:'NIS2 Art.21.2.j — Journalisation Q5'
+  },
+  threed_sec: {
+    x:cx+900, y:430, icon:'💳', color:'#f59e0b', bg:'#160f00',
+    label:'3D-Secure\nServeur ACS', ip:'10.0.1.90',
+    role:'Serveur 3D-Secure — Authentification forte paiements',
+    pillars:['Authentification','Non-répudiation'],
+    defense:'3DS 2.0 • EMV • OTP SMS/App • Risk scoring • PCI-DSS',
+    ref:'BAM — Sécurité paiements Q4'
+  },
+
+  // ── PARE-FEU INTERNE (DMZ → LAN) ────────────────────────────────────
+  fw_int1: {
+    x:cx-160, y:560, icon:'🔒', color:'#f97316', bg:'#180700',
+    label:'FW-INT-1\nPalo Alto', ip:'10.1.0.1',
+    role:'Pare-feu interne primaire — Séparation DMZ / LAN',
+    pillars:['Intégrité','Disponibilité'],
+    defense:'Zero-Trust • App-ID • DPI • IPS • No cnx DMZ→LAN directe',
+    ref:'Règle 2: Aucune cnx DMZ→interne directe — Q2'
+  },
+  fw_int2: {
+    x:cx+160, y:560, icon:'🔒', color:'#f97316', bg:'#180700',
+    label:'FW-INT-2\nPalo Alto', ip:'10.1.0.2',
+    role:'Pare-feu interne secondaire — HA Standby',
+    pillars:['Disponibilité'],
+    defense:'Active-Passive HA • Sync configuration',
+    ref:'Résilience couche interne'
+  },
+
+  // ── LAN BACKBONE ────────────────────────────────────────────────────
+  core_sw1: {
+    x:cx-130, y:660, icon:'⚡', color:'#00c8ff', bg:'#001520',
+    label:'Core-SW-1\nCisco Nexus', ip:'172.16.0.1',
+    role:'Core Switch primaire — Backbone LAN',
+    pillars:['Disponibilité','Résilience'],
+    defense:'vPC • OSPF • BFD • QoS • Rapid STP',
+    ref:'NIS2 Art.21.2.f — Infrastructure résiliente'
+  },
+  core_sw2: {
+    x:cx+130, y:660, icon:'⚡', color:'#00c8ff', bg:'#001520',
+    label:'Core-SW-2\nCisco Nexus', ip:'172.16.0.2',
+    role:'Core Switch secondaire — Redondance backbone',
+    pillars:['Disponibilité'],
+    defense:'vPC Peer • Failover <50ms',
+    ref:'Haute disponibilité réseau'
+  },
+
+  // ── LAN UTILISATEURS / IT ────────────────────────────────────────────
+  sw_lan: {
+    x:cx-700, y:760, icon:'⬡', color:'#00c8ff', bg:'#001520', small:true,
+    label:'SW-LAN', ip:'172.16.1.254',
+    role:'Switch distribution LAN collaborateurs',
+    pillars:['Intégrité'],
+    defense:'802.1X • DHCP Snooping • Dynamic ARP • Port-security',
+    ref:'Contrôle accès réseau interne'
+  },
+  vlan_emp: {
+    x:cx-900, y:870, icon:'💼', color:'#00c8ff', bg:'#001520',
+    label:'VLAN 10\nEmployés', ip:'172.16.10.0/24',
+    role:'Postes employés — Accès limité, contrôlé, audité',
+    pillars:['Confidentialité','Authentification'],
+    defense:'EDR • Chiffrement disque • MFA • DLP • Proxy sortant',
+    ref:'NIS2 Art.21.2.e — Protection postes'
+  },
+  vlan_mgmt: {
+    x:cx-700, y:870, icon:'⚙️', color:'#00c8ff', bg:'#001520',
+    label:'VLAN 20\nAdmin/Mgmt', ip:'172.16.20.0/24',
+    role:'Administration réseau et systèmes',
+    pillars:['Authentification','Non-répudiation'],
+    defense:'Bastion obligatoire • ACL strictes • Logs complets',
+    ref:'Accès admin via bastion uniquement'
+  },
+  vlan_dev: {
+    x:cx-500, y:870, icon:'💻', color:'#00c8ff', bg:'#001520',
+    label:'VLAN 30\nDev/Test', ip:'172.16.30.0/24',
+    role:'Environnement développement — Données masquées',
+    pillars:['Confidentialité','Intégrité'],
+    defense:'Data masking • Isolation prod • No données réelles',
+    ref:'PCI-DSS — Séparation dev/prod'
+  },
+  ad_dns: {
+    x:cx-700, y:970, icon:'🗄️', color:'#00c8ff', bg:'#001520',
+    label:'AD/DNS\nKerberos', ip:'172.16.5.0/24',
+    role:'Annuaire Active Directory — Identités et accès',
+    pillars:['Authentification','Disponibilité'],
+    defense:'Kerberos • Replication • Backup chiffré • LDAPS',
+    ref:'NIS2 Art.21.2.i — Gestion identités'
+  },
+
+  // ── SOC / SIEM INFOGÉRÉ ──────────────────────────────────────────────
+  soc: {
+    x:cx+1050, y:460, icon:'🛡️', color:'#f43f5e', bg:'#1a0008',
+    label:'SOC Infogéré\nMSSP 24/7', ip:'10.99.0.1',
+    role:'SOC externalisé — Supervision et réponse incidents 24/7',
+    pillars:['Détection','Non-répudiation'],
+    defense:'SIEM • Threat hunting • Forensique • Playbooks • Escalade',
+    ref:'NIS2 Art.23 — Gestion incidents Q5/Q7'
+  },
+  siem: {
+    x:cx+1050, y:570, icon:'📊', color:'#f43f5e', bg:'#1a0008',
+    label:'SIEM\nSplunk/QRadar', ip:'10.99.0.10',
+    role:'SIEM centralisé — Corrélation tous logs banque',
+    pillars:['Détection','Non-répudiation'],
+    defense:'Corrélation temps réel • Use cases bancaires • Alerting • 12 mois rétention',
+    ref:'NIS2 Art.21.2.j — Journalisation Q5'
+  },
+  ids_ips: {
+    x:cx+1050, y:670, icon:'👁️', color:'#f43f5e', bg:'#1a0008',
+    label:'IDS/IPS\nSnort/Suricata', ip:'10.99.0.20',
+    role:'Détection intrusion — Analyse trafic en coupure',
+    pillars:['Détection','Intégrité'],
+    defense:'Signatures • Comportemental • Analyse protocoles bancaires',
+    ref:'NIS2 Art.21.2.c — Mesures détection'
+  },
+  vuln_scan: {
+    x:cx+1050, y:770, icon:'🔍', color:'#f43f5e', bg:'#1a0008',
+    label:'Vuln. Scanner\nNessus/Qualys', ip:'10.99.0.30',
+    role:'Scan vulnérabilités — Patch management',
+    pillars:['Intégrité','Détection'],
+    defense:'Scan hebdo • CVE tracking • Patch <72h critiques',
+    ref:'Leçon Satys 2022 — Patch management'
+  },
+
+  // ── PKI / AAA ────────────────────────────────────────────────────────
+  pki: {
+    x:cx-1100, y:460, icon:'📜', color:'#c9a84c', bg:'#140f00',
+    label:'PKI Interne\nCA Racine', ip:'10.254.0.10',
+    role:'Autorité de certification interne — Certificats TLS/mTLS/VPN',
+    pillars:['Confidentialité','Authentification'],
+    defense:'CA racine offline • HSM • CRL • OCSP • Rotation auto',
+    ref:'TLS mutual auth Q4 • VPN PKI Q6'
+  },
+  radius_mfa: {
+    x:cx-1100, y:570, icon:'🔐', color:'#c9a84c', bg:'#140f00',
+    label:'RADIUS/MFA\n802.1X', ip:'10.254.0.20',
+    role:'Authentification centralisée — MFA pour tous les accès',
+    pillars:['Authentification','Non-répudiation'],
+    defense:'802.1X • TOTP/HOTP • Push MFA • Intégration AD • Audit',
+    ref:'MFA VPN IPSec+SSL — Q6'
+  },
+  iam_oauth: {
+    x:cx-1100, y:670, icon:'🪪', color:'#c9a84c', bg:'#140f00',
+    label:'IAM / OAuth2\nOpenID Connect', ip:'10.254.0.30',
+    role:'Gestion identités et accès — Fédération SSO bancaire',
+    pillars:['Authentification','Non-répudiation'],
+    defense:'OAuth 2.0 • OpenID Connect • SAML • RBAC • Just-in-time',
+    ref:'Protocoles auth Q4 — Open Banking'
+  },
+  oob: {
+    x:cx-1100, y:770, icon:'🖧', color:'#c9a84c', bg:'#140f00',
+    label:'OOB Mgmt\nConsole série', ip:'10.254.0.1',
+    role:'Réseau de management Out-of-Band — Isolation physique',
+    pillars:['Disponibilité','Authentification'],
+    defense:'Réseau dédié physique • Accès console • Jump host',
+    ref:'NIS2 Art.21.2.b — Séparation réseaux'
+  },
+
+  // ── PARE-FEU CORE BANKING (3e niveau) ───────────────────────────────
+  fw_cb1: {
+    x:cx-160, y:780, icon:'🏦', color:'#a855f7', bg:'#0f0020',
+    label:'FW-Core-1\nCheck Point', ip:'10.2.0.1',
+    role:'Pare-feu Core Banking primaire — Isolation maximale',
+    pillars:['Disponibilité','Intégrité','Confidentialité'],
+    defense:'Whitelist stricte • Aucun flux non approuvé • Micro-segmentation',
+    ref:'Règle 5: FW isole le core banking — Q2'
+  },
+  fw_cb2: {
+    x:cx+160, y:780, icon:'🏦', color:'#a855f7', bg:'#0f0020',
+    label:'FW-Core-2\nCheck Point', ip:'10.2.0.2',
+    role:'Pare-feu Core Banking secondaire — HA Cluster',
+    pillars:['Disponibilité'],
+    defense:'Active-Passive • Sync temps réel',
+    ref:'Disponibilité core critique'
+  },
+
+  // ── CORE BANKING (Zone ultra-sécurisée) ─────────────────────────────
+  lb_cb: {
+    x:cx, y:890, icon:'⚖️', color:'#00ff9d', bg:'#001a08', small:true,
+    label:'LB Core\nF5 HA', ip:'10.2.1.254',
+    role:'Load Balancer Core Banking — Distribution charges internes',
+    pillars:['Disponibilité'],
+    defense:'Active-Active L4/L7 • Health checks • Session persistence',
+    ref:'Load balancing core banking Q3'
+  },
+  core_bank1: {
+    x:cx-350, y:990, icon:'💰', color:'#00ff9d', bg:'#001a08',
+    label:'Core Banking\nTemenos T24', ip:'10.2.1.10',
+    role:'Serveur Core Banking primaire — Traitement transactions',
+    pillars:['Disponibilité','Intégrité','Confidentialité'],
+    defense:'Clustering actif • Chiffrement BD • Audit trail • Intégrité données',
+    ref:'Clustering + LB core banking Q3'
+  },
+  core_bank2: {
+    x:cx, y:990, icon:'💰', color:'#00ff9d', bg:'#001a08',
+    label:'Core Banking\nNœud 2', ip:'10.2.1.11',
+    role:'Serveur Core Banking secondaire — Cluster actif-actif',
+    pillars:['Disponibilité'],
+    defense:'Réplication synchrone • Failover automatique',
+    ref:'Haute disponibilité Q3'
+  },
+  core_bank3: {
+    x:cx+350, y:990, icon:'💰', color:'#00ff9d', bg:'#001a08',
+    label:'Core Banking\nNœud 3', ip:'10.2.1.12',
+    role:'Serveur Core Banking tertiaire — Cluster 3 nœuds',
+    pillars:['Disponibilité'],
+    defense:'Quorum • Split-brain protection',
+    ref:'Résilience maximale'
+  },
+  db_primary: {
+    x:cx-500, y:1100, icon:'🗃️', color:'#00ff9d', bg:'#001a08',
+    label:'DB Primaire\nOracle RAC', ip:'10.2.2.10',
+    role:'Base de données primaire — Données bancaires chiffrées',
+    pillars:['Confidentialité','Intégrité','Disponibilité'],
+    defense:'Oracle TDE • RAC Active-Active • Backup chiffré • Audit vault',
+    ref:'PCI-DSS — Protection données cartes'
+  },
+  db_standby: {
+    x:cx+500, y:1100, icon:'🗃️', color:'#00ff9d', bg:'#001a08',
+    label:'DB Standby\nOracle DataGuard', ip:'10.2.2.11',
+    role:'Base standby — Réplication synchrone DataGuard',
+    pillars:['Disponibilité'],
+    defense:'DataGuard sync • RPO=0 • Bascule auto',
+    ref:'RTO/RPO PCA bancaire'
+  },
+  swift: {
+    x:cx-200, y:1100, icon:'💸', color:'#00ff9d', bg:'#001a08',
+    label:'SWIFT/Paiement\nInterface', ip:'10.2.3.10',
+    role:'Interface SWIFT et paiements interbancaires',
+    pillars:['Authentification','Intégrité','Non-répudiation'],
+    defense:'SWIFT CSP • mTLS • Signatures • MFA opérateurs • Audit',
+    ref:'BAM — Sécurité systèmes paiement'
+  },
+  hsm: {
+    x:cx+200, y:1100, icon:'🔑', color:'#00ff9d', bg:'#001a08',
+    label:'HSM\nThales Luna', ip:'10.2.4.10',
+    role:'Hardware Security Module — Clés cryptographiques',
+    pillars:['Confidentialité','Intégrité'],
+    defense:'FIPS 140-2 Level 3 • Clés inaccessibles SW • Tamper evident',
+    ref:'Chiffrement et signatures Q4'
+  },
+
+  // ── PRA / DR ────────────────────────────────────────────────────────
+  dr_site: {
+    x:cx+800, y:1000, icon:'🏗️', color:'#6366f1', bg:'#0a0a20',
+    label:'Site DR\nPRA Chaud', ip:'10.50.0.0/16',
+    role:'Site de reprise après sinistre — PRA chaud <4h RTO',
+    pillars:['Disponibilité'],
+    defense:'Réplication async DB • Config sync • Tests trimestriels',
+    ref:'NIS2 Art.21.2.f — Continuité activité Q7'
+  }
+};
+
+// ── EDGES ──────────────────────────────────────────────────────────────
+const E = [
+  // Internet → FW périmétrique
+  {a:'clients', b:'isp_a', c:'#6b7280'},
+  {a:'clients', b:'isp_b', c:'#6b7280'},
+  {a:'isp_a',  b:'fw_ext1', c:'#ef4444', l:'WAN'},
+  {a:'isp_b',  b:'fw_ext2', c:'#ef4444'},
+  {a:'fw_ext1',b:'fw_ext2', c:'#ef4444', l:'HA', d:true},
+  {a:'fw_ext1',b:'lb_ext',  c:'#ef4444'},
+  {a:'fw_ext2',b:'lb_ext',  c:'#ef4444'},
+  // LB → SW DMZ
+  {a:'lb_ext', b:'sw_dmz',  c:'#f59e0b'},
+  // SW DMZ → Services exposés
+  {a:'sw_dmz', b:'web_app', c:'#f59e0b'},
+  {a:'sw_dmz', b:'waf',     c:'#f59e0b'},
+  {a:'sw_dmz', b:'api_gw',  c:'#f59e0b'},
+  {a:'sw_dmz', b:'proxy_rev',c:'#f59e0b'},
+  {a:'sw_dmz', b:'mail_gw', c:'#f59e0b'},
+  {a:'sw_dmz', b:'bastion', c:'#f59e0b'},
+  {a:'sw_dmz', b:'vpn_gw',  c:'#f59e0b'},
+  {a:'sw_dmz', b:'ddos_scrub',c:'#f59e0b'},
+  {a:'sw_dmz', b:'siem_dmz',c:'#f59e0b'},
+  {a:'sw_dmz', b:'threed_sec',c:'#f59e0b'},
+  // WAF → Web (protection)
+  {a:'waf', b:'web_app', c:'#f59e0b', d:true},
+  // FW Interne
+  {a:'fw_ext1', b:'fw_int1', c:'#f97316', l:'Filtré'},
+  {a:'fw_ext2', b:'fw_int2', c:'#f97316'},
+  {a:'fw_int1', b:'fw_int2', c:'#f97316', l:'HA', d:true},
+  // FW Int → Core SW
+  {a:'fw_int1', b:'core_sw1', c:'#00c8ff'},
+  {a:'fw_int2', b:'core_sw2', c:'#00c8ff'},
+  {a:'core_sw1',b:'core_sw2', c:'#00c8ff', l:'10G Stack'},
+  // Core SW → LAN
+  {a:'core_sw1',b:'sw_lan',  c:'#00c8ff', l:'LAN'},
+  {a:'sw_lan',  b:'vlan_emp',c:'#00c8ff'},
+  {a:'sw_lan',  b:'vlan_mgmt',c:'#00c8ff'},
+  {a:'sw_lan',  b:'vlan_dev',c:'#00c8ff'},
+  {a:'sw_lan',  b:'ad_dns',  c:'#00c8ff'},
+  // Core SW → SOC (SPAN)
+  {a:'core_sw1',b:'ids_ips', c:'#f43f5e', l:'SPAN', d:true},
+  {a:'siem_dmz',b:'siem',    c:'#f43f5e', l:'Logs', d:true},
+  {a:'siem',    b:'soc',     c:'#f43f5e'},
+  {a:'soc',     b:'ids_ips', c:'#f43f5e'},
+  {a:'ids_ips', b:'vuln_scan',c:'#f43f5e'},
+  // Core SW → PKI/AAA
+  {a:'core_sw1',b:'oob',     c:'#c9a84c', l:'OOB', d:true},
+  {a:'oob',     b:'pki',     c:'#c9a84c'},
+  {a:'pki',     b:'radius_mfa',c:'#c9a84c'},
+  {a:'radius_mfa',b:'iam_oauth',c:'#c9a84c'},
+  // FW Core Banking
+  {a:'core_sw1',b:'fw_cb1',  c:'#a855f7', l:'Core'},
+  {a:'core_sw2',b:'fw_cb2',  c:'#a855f7'},
+  {a:'fw_cb1',  b:'fw_cb2',  c:'#a855f7', l:'HA', d:true},
+  // FW CB → LB CB
+  {a:'fw_cb1',  b:'lb_cb',   c:'#00ff9d'},
+  {a:'fw_cb2',  b:'lb_cb',   c:'#00ff9d'},
+  // LB CB → Core Banking nodes
+  {a:'lb_cb',   b:'core_bank1',c:'#00ff9d'},
+  {a:'lb_cb',   b:'core_bank2',c:'#00ff9d'},
+  {a:'lb_cb',   b:'core_bank3',c:'#00ff9d'},
+  // Core Banking → DB
+  {a:'core_bank1',b:'db_primary',c:'#00ff9d'},
+  {a:'core_bank2',b:'db_primary',c:'#00ff9d'},
+  {a:'core_bank3',b:'db_standby',c:'#00ff9d'},
+  {a:'db_primary',b:'db_standby',c:'#00ff9d',l:'Sync DataGuard',d:true},
+  // Core Banking → SWIFT + HSM
+  {a:'core_bank1',b:'swift',  c:'#00ff9d'},
+  {a:'core_bank2',b:'hsm',    c:'#00ff9d'},
+  // DR Site
+  {a:'db_primary',b:'dr_site',c:'#6366f1',l:'PRA',d:true},
+];
+
+// ── ZONES ──────────────────────────────────────────────────────────────
+const zones = [
+  {label:'🌍 INTERNET / CLIENTS', c:'rgba(107,114,128,0.07)', b:'#6b7280', x:cx-280, y:20, w:560, h:75},
+  {label:'📡 DUAL-ISP — Résilience BGP • Disponibilité', c:'rgba(107,114,128,0.05)', b:'#6b7280', x:cx-300, y:100, w:600, h:65},
+  {label:'🔥 PARE-FEU PÉRIMÉTRIQUE HA — Toutes cnx externes filtrées • NIS2 Art.21', c:'rgba(239,68,68,0.07)', b:'#ef4444', x:cx-400, y:185, w:800, h:75},
+  {label:'🟡 DMZ EXTERNE — Services exposés isolés : WAF • API GW • Bastion • VPN • 3D-Secure', c:'rgba(245,158,11,0.06)', b:'#f59e0b', x:cx-1100, y:295, w:2200, h:210},
+  {label:'🔒 PARE-FEU INTERNE — Aucune cnx DMZ→LAN directe', c:'rgba(249,115,22,0.07)', b:'#f97316', x:cx-350, y:530, w:700, h:70},
+  {label:'🔵 LAN / BACKBONE — Règle 3: Sortant contrôlé • 802.1X • EDR', c:'rgba(0,200,255,0.05)', b:'#00c8ff', x:cx-1100, y:615, w:900, h:420},
+  {label:'🛡 SOC INFOGÉRÉ 24/7 — SIEM • IDS/IPS • Vuln. Mgmt', c:'rgba(244,63,94,0.06)', b:'#f43f5e', x:cx+980, y:420, w:200, h:400},
+  {label:'🔐 PKI / AAA / IAM — MFA • OAuth2 • OpenID • Certificats', c:'rgba(201,168,76,0.06)', b:'#c9a84c', x:cx-1230, y:420, w:240, h:420},
+  {label:'🏦 PARE-FEU CORE BANKING — 3e niveau isolation • Whitelist stricte', c:'rgba(168,85,247,0.07)', b:'#a855f7', x:cx-350, y:745, w:700, h:75},
+  {label:'💰 CORE BANKING — Zone ultra-sécurisée : Clustering • LB • HSM • SWIFT • Oracle RAC • PCI-DSS', c:'rgba(0,255,157,0.04)', b:'#00ff9d', x:cx-650, y:845, w:1280, h:330},
+  {label:'🏗 SITE DR/PRA — RPO≈0 • RTO<4h', c:'rgba(99,102,241,0.06)', b:'#6366f1', x:cx+680, y:940, w:250, h:120},
+];
+
+// ── DRAW ───────────────────────────────────────────────────────────────
+let hlNodes={}, blockedAt=null, particles=[], packets=[];
+
+function roundRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y);
+  ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx.lineTo(x+w,y+h-r); ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  ctx.lineTo(x+r,y+h); ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+  ctx.lineTo(x,y+r); ctx.quadraticCurveTo(x,y,x+r,y);
+  ctx.closePath();
+}
+
+function drawArrow(x1,y1,x2,y2,c){
+  const a=Math.atan2(y2-y1,x2-x1);
+  const mx=(x1+x2)/2, my=(y1+y2)/2;
+  ctx.save(); ctx.translate(mx,my); ctx.rotate(a);
+  ctx.fillStyle=c; ctx.beginPath(); ctx.moveTo(9,0); ctx.lineTo(-6,-4); ctx.lineTo(-6,4); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+function draw(){
+  ctx.clearRect(0,0,W,H);
+
+  // Grille fine
+  ctx.strokeStyle='rgba(201,168,76,0.015)'; ctx.lineWidth=1;
+  for(let x=0;x<W;x+=50){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=0;y<H;y+=50){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+
+  // Zones
+  zones.forEach(z=>{
+    ctx.save(); roundRect(z.x,z.y,z.w,z.h,10);
+    ctx.fillStyle=z.c; ctx.fill();
+    ctx.strokeStyle=z.b; ctx.lineWidth=1.5;
+    ctx.setLineDash([7,5]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=z.b; ctx.font='bold 9px "Share Tech Mono",monospace';
+    ctx.textAlign='left'; ctx.textBaseline='top';
+    ctx.fillText(z.label, z.x+12, z.y+7);
+    ctx.restore();
+  });
+
+  // Edges
+  E.forEach(e=>{
+    const na=N[e.a], nb=N[e.b];
+    if(!na||!nb) return;
+    ctx.beginPath(); ctx.moveTo(na.x,na.y); ctx.lineTo(nb.x,nb.y);
+    ctx.strokeStyle=e.c; ctx.lineWidth=e.d?1.8:2.5;
+    ctx.setLineDash(e.d?[8,5]:[]); ctx.stroke(); ctx.setLineDash([]);
+    drawArrow(na.x,na.y,nb.x,nb.y,e.c);
+    if(e.l){
+      const mx=(na.x+nb.x)/2, my=(na.y+nb.y)/2;
+      ctx.font='8px "Share Tech Mono"'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      const tw=ctx.measureText(e.l).width;
+      ctx.fillStyle='rgba(3,8,15,0.95)'; ctx.fillRect(mx-tw/2-4,my-7,tw+8,14);
+      ctx.fillStyle=e.c; ctx.fillText(e.l,mx,my);
+    }
+  });
+
+  // Nodes
+  Object.entries(N).forEach(([k,n])=>{
+    const r=n.small?18:36;
+    const hl=hlNodes[k];
+    const gc=hl||n.color;
+    const grad=ctx.createRadialGradient(n.x,n.y,0,n.x,n.y,r*(hl?4.5:3));
+    grad.addColorStop(0,gc+(hl?'90':'40')); grad.addColorStop(1,'transparent');
+    ctx.beginPath(); ctx.arc(n.x,n.y,r*(hl?4.5:3),0,Math.PI*2);
+    ctx.fillStyle=grad; ctx.fill();
+
+    ctx.beginPath(); ctx.arc(n.x,n.y,r,0,Math.PI*2);
+    ctx.fillStyle=n.bg; ctx.fill();
+    ctx.strokeStyle=hl||n.color; ctx.lineWidth=hl?5:n.small?2:3; ctx.stroke();
+
+    ctx.font=(n.small?'20':'28')+'px "Segoe UI Emoji","Apple Color Emoji",sans-serif';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(n.icon,n.x,n.y);
+
+    if(!n.small){
+      const lines=n.label.split('\n');
+      ctx.fillStyle=hl||n.color;
+      ctx.font='bold 8px "Share Tech Mono",monospace';
+      ctx.textAlign='center'; ctx.textBaseline='top';
+      lines.forEach((l,i)=>ctx.fillText(l,n.x,n.y+r+4+i*10));
+    }
+  });
+
+  // Blocage pulsant
+  if(blockedAt){
+    const n=N[blockedAt];
+    if(n){
+      const p=(Math.sin(Date.now()/110)*0.5+0.5);
+      ctx.font=`${30+p*12}px serif`;
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillStyle='#ff3b3b';
+      ctx.fillText('⛔',n.x,n.y-(n.small?20:36)-20);
+      ctx.beginPath(); ctx.arc(n.x,n.y,(n.small?20:36)+10+p*6,0,Math.PI*2);
+      ctx.strokeStyle=`rgba(255,59,59,${0.4+p*0.6})`; ctx.lineWidth=2.5;
+      ctx.setLineDash([5,4]); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+
+  // Particules
+  particles=particles.filter(p=>{
+    p.x+=p.vx; p.y+=p.vy; p.life-=0.012;
+    if(p.life<=0) return false;
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r*p.life,0,Math.PI*2);
+    ctx.fillStyle=`rgba(255,59,59,${p.life})`; ctx.fill();
+    return true;
+  });
+
+  // Header
+  ctx.fillStyle='rgba(3,8,15,0.95)'; ctx.fillRect(0,0,W,28);
+  ctx.fillStyle='#c9a84c'; ctx.font='bold 11px "Share Tech Mono",monospace';
+  ctx.textAlign='left'; ctx.textBaseline='top';
+  ctx.fillText('🏦 ARCHITECTURE SÉCURISÉE BANCAIRE  •  NIS2 • Bank Al-Maghrib • DGSSI  •  3 Niveaux FW • Core Banking Cluster HA • SOC Infogéré • TLS 1.3 • mTLS • OAuth2 • 3D-Secure', 15, 8);
+}
+
+// ── ANIMATION ──────────────────────────────────────────────────────────
+function spawnPkt(){
+  const live=E.filter(e=>!e.d&&N[e.a]&&N[e.b]);
+  if(!live.length) return;
+  const e=live[Math.floor(Math.random()*live.length)];
+  packets.push({x:N[e.a].x,y:N[e.a].y,tx:N[e.b].x,ty:N[e.b].y,c:e.c,t:0,atk:false});
+}
+function anim(){
+  draw();
+  packets.forEach(p=>{
+    p.t+=0.016; p.x+=(p.tx-p.x)*0.016; p.y+=(p.ty-p.y)*0.016;
+    const r=p.atk?7:3.5;
+    ctx.beginPath(); ctx.arc(p.x,p.y,r,0,Math.PI*2);
+    ctx.fillStyle=p.atk?'#ff3b3bdd':p.c+'cc'; ctx.fill();
+    if(p.atk){
+      ctx.beginPath(); ctx.arc(p.x,p.y,r+5,0,Math.PI*2);
+      ctx.fillStyle='rgba(255,59,59,0.15)'; ctx.fill();
+    }
+  });
+  packets=packets.filter(p=>p.t<1);
+  requestAnimationFrame(anim);
+}
+setInterval(spawnPkt,120);
+anim();
+
+// ── LOG ────────────────────────────────────────────────────────────────
+function log(msg,type='info',delay=0){
+  setTimeout(()=>{
+    const body=document.getElementById('log-body');
+    const d=document.createElement('div');
+    d.className=`ll ll-${type}`;
+    const now=new Date();
+    const ts=`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+    d.textContent=`[${ts}] ${msg}`;
+    body.appendChild(d); body.scrollTop=body.scrollHeight;
+  },delay);
+}
+
+// ── SCÉNARIOS D'ATTAQUE RÉELS (Secteur bancaire) ───────────────────────
+const ATK = {
+
+  // #1 — Phishing → Vol credentials (vecteur #1 mondial banques)
+  phishing:{
+    name:'Phishing Vol Credentials',
+    freq:'★★★★★ Vecteur #1 banques 2024',
+    path:['clients','isp_a','fw_ext1','lb_ext','sw_dmz','mail_gw'],
+    blockAt:'mail_gw',
+    title:'MAIL GW — PHISHING BLOQUÉ',
+    norm:'PROTECTION INTÉGRITÉ + AUTHENTIFICATION',
+    pillars:['Intégrité','Authentification','Détection'],
+    logs:[
+      {t:0,   msg:'[RÉEL] Campagne phishing ciblée - 2340 emails',type:'warn'},
+      {t:500, msg:'Mail GW: Domaine usurpé détecté (typosquatting)',type:'warn'},
+      {t:1000,msg:'Anti-phishing ML: Score 0.97/1 — MALICIEUX',type:'block'},
+      {t:1500,msg:'Sandbox: Macro VBA malveillante détectée',type:'block'},
+      {t:2000,msg:'DMARC: Échec alignement SPF — REJECT',type:'block'},
+      {t:2500,msg:'SOC: IoC partagés CERT-MA • Blacklist domaine',type:'soc'},
+      {t:3000,msg:'[NIS2 Art.23] Incident enregistré SIEM',type:'ok'}
+    ],
+    body:`📋 RAPPORT — PHISHING BANCAIRE\n[Vecteur #1 : 91% des cyberattaques bancaires]\n\n🔒 PILIERS : Intégrité, Authentification\n\nVecteur : Email usurpant marque banque\nPayload : Lien phishing + macro VBA\nCible : Credentials employés / clients\n\nDéfense activée :\n• SPF/DKIM/DMARC → REJECT\n• ML Anti-phishing score 0.97\n• Sandbox détonation macro\n• MFA : credential seul insuffisant\nMême si credentials volés → MFA bloque\nNIS2 Art.21.2.i : Authentification forte`
+  },
+
+  // #2 — Ransomware Core Banking (menace existentielle)
+  ransomware:{
+    name:'Ransomware Core Banking',
+    freq:'★★★★★ Menace critique banques',
+    path:['clients','isp_a','fw_ext1','lb_ext','sw_dmz','proxy_rev','fw_int1','core_sw1','sw_lan','vlan_emp','fw_cb1'],
+    blockAt:'fw_cb1',
+    title:'FW-CORE — RANSOMWARE STOPPÉ',
+    norm:'ISOLATION CORE BANKING — INTÉGRITÉ',
+    pillars:['Intégrité','Disponibilité','Détection'],
+    logs:[
+      {t:0,   msg:'[RÉEL] LockBit : Initial access via phishing',type:'warn'},
+      {t:600, msg:'EDR: Lateral movement détecté VLAN employés',type:'block'},
+      {t:1200,msg:'IDS: Trafic Cobalt Strike C2 identifié',type:'block'},
+      {t:1800,msg:'FW-Core: Tentative connexion non whitelistée → DROP',type:'block'},
+      {t:2400,msg:'VLAN employés isolé automatiquement',type:'block'},
+      {t:3000,msg:'Core Banking: Intouchable — 0 impact production',type:'ok'},
+      {t:3600,msg:'SOC: Forensique • DR site activé par précaution',type:'soc'}
+    ],
+    body:`📋 RAPPORT — RANSOMWARE BANCAIRE\n[Banque de Arabie 2023, Tietoevry 2024...]\n\n🔒 PILIERS : Intégrité, Disponibilité\n\nActeur : LockBit / BlackCat\nVecteur : Phishing → Lateral movement\nCible finale : Core Banking + DB\n\nDéfense — 3 niveaux de protection :\n1. EDR : Détection comportement anormal\n2. IDS/IPS : C2 Cobalt Strike bloqué\n3. FW Core Banking : Whitelist stricte\n   → Core Banking jamais atteint\n\nPRA activé par précaution\nRTO < 4h si pire scénario\nNIS2 Art.21.2.f : Continuité activité`
+  },
+
+  // #3 — Abus API externe (Open Banking)
+  api_abuse:{
+    name:'Abus API Externe',
+    freq:'★★★★☆ Montée forte 2024-2025',
+    path:['clients','isp_b','fw_ext2','lb_ext','sw_dmz','api_gw'],
+    blockAt:'api_gw',
+    title:'API GATEWAY — ABUS API BLOQUÉ',
+    norm:'PROTECTION AUTHENTIFICATION + INTÉGRITÉ',
+    pillars:['Authentification','Intégrité','Non-répudiation'],
+    logs:[
+      {t:0,   msg:'[RÉEL] Credential stuffing API Open Banking',type:'warn'},
+      {t:500, msg:'API GW: 45000 req/min depuis 1 IP — anomalie',type:'warn'},
+      {t:1000,msg:'Rate limiting: Seuil 1000 req/min dépassé → BLOCK',type:'block'},
+      {t:1500,msg:'OAuth2: Token expiré — Re-auth exigée',type:'block'},
+      {t:2000,msg:'mTLS: Certificat client absent → REJECT',type:'block'},
+      {t:2500,msg:'IP blacklistée • Alert SOC tier 2',type:'block'},
+      {t:3000,msg:'[PCI-DSS] Incident loggé • Analyse IoC',type:'ok'}
+    ],
+    body:`📋 RAPPORT — ABUS API BANCAIRE\n[Open Banking : surface d'attaque croissante]\n\n🔒 PILIERS : Authentification, Intégrité\n\nTechnique : Credential stuffing + scraping\nCible : APIs solde, virement, données\n\nDéfense API Gateway :\n• Rate limiting : 1000 req/min/client\n• OAuth 2.0 + JWT validation\n• mTLS obligatoire partenaires\n• Bot detection comportemental\n• OpenID Connect : identité vérifiée\n\nNIS2 Art.21.2.i : Contrôle d'accès API\nPCI-DSS 6.6 : Protection apps exposées`
+  },
+
+  // #4 — Menace interne / Insider (fraude bancaire)
+  insider:{
+    name:'Menace Interne / Fraude',
+    freq:'★★★★☆ 34% incidents bancaires',
+    path:['vlan_emp','sw_lan','core_sw1','fw_cb1','lb_cb','core_bank1'],
+    blockAt:'fw_cb1',
+    title:'FW-CORE — ACCÈS FRAUDULEUX BLOQUÉ',
+    norm:'ZERO-TRUST — NON-RÉPUDIATION',
+    pillars:['Non-répudiation','Authentification','Intégrité'],
+    logs:[
+      {t:0,   msg:'[RÉEL] Employé tente accès hors habilitations',type:'warn'},
+      {t:600, msg:'UEBA: Comportement anormal détecté (22h, week-end)',type:'warn'},
+      {t:1200,msg:'FW-Core: Règle RBAC — profil insuffisant → DROP',type:'block'},
+      {t:1800,msg:'Bastion: Session non initiée via PAM → DENY',type:'block'},
+      {t:2400,msg:'Audit trail: Tentative enregistrée SIEM',type:'block'},
+      {t:3000,msg:'IAM: Compte mis sous surveillance renforcée',type:'soc'},
+      {t:3600,msg:'SOC: Alerte RH + Compliance • Evidence préservée',type:'ok'}
+    ],
+    body:`📋 RAPPORT — MENACE INTERNE\n[34% des incidents bancaires : insiders]\n\n🔒 PILIERS : Non-répudiation, Authentification\n\nProfil : Employé accès légitime limité\nTentative : Accès données hors périmètre\nHoraire : 22h30 samedi — anomalie UEBA\n\nDéfense Zero-Trust :\n• RBAC strict : need-to-know\n• FW Core Banking : whitelist applicative\n• Bastion PAM : accès admin obligatoire\n• UEBA : détection comportementale\n• Logs immuables : non-répudiation totale\n\nPrincipe Zero-Trust : jamais confiance\nimplicite, même utilisateur interne\nBAM : Traçabilité transactions exigée`
+  },
+
+  // #5 — DDoS ciblé infrastructure paiement SWIFT
+  ddos_swift:{
+    name:'DDoS Infra SWIFT/Paiement',
+    freq:'★★★☆☆ Hacktivistes + APT',
+    path:['clients','isp_a','fw_ext1','lb_ext','ddos_scrub'],
+    blockAt:'ddos_scrub',
+    title:'ANTI-DDoS — ATTAQUE SWIFT MITIGÉE',
+    norm:'PROTECTION DISPONIBILITÉ CRITIQUE',
+    pillars:['Disponibilité','Intégrité'],
+    logs:[
+      {t:0,   msg:'[RÉEL] DDoS ciblé infrastructure paiements',type:'warn'},
+      {t:500, msg:'IDS: 8.2 Mpps UDP Flood multi-vecteur',type:'block'},
+      {t:1000,msg:'ISP A: BGP Flowspec → Scrubbing center',type:'block'},
+      {t:1500,msg:'ISP B: Failover automatique maintenu',type:'ok'},
+      {t:2000,msg:'Scrubbing: Trafic légit isolé et réinjecté',type:'ok'},
+      {t:2500,msg:'SWIFT: Aucune interruption • transactions maintenues',type:'ok'},
+      {t:3000,msg:'Dual-ISP: Continuité garantie • RTO=0',type:'ok'}
+    ],
+    body:`📋 RAPPORT — DDoS INFRA PAIEMENT\n[Cibles : BNP, Barclays, Banques marocaines 2024]\n\n🔒 PILIERS : Disponibilité, Intégrité\n\nActeur : Hacktivistes / APT financier\nType : UDP Flood + HTTP Flood\nVolume : 8.2 Mpps pic\nCible : Infra SWIFT + portail paiements\n\nDéfense multi-couches :\n• Dual-ISP : Basculement BGP auto\n• BGP Flowspec : Scrubbing upstream\n• LB externe : Absorption L4\n• Anti-DDoS volumétrique : Mitigation L7\n\nSWIFT CSP : Continuité exigée\nBAM : RTO paiements < 30 min\nNIS2 Art.21.2.f : Disponibilité critique`
+  }
+};
+
+// ── ATTACK ENGINE ──────────────────────────────────────────────────────
+let attacking=false;
+function launchAtk(){
+  if(attacking) return;
+  attacking=true;
+  hlNodes={}; blockedAt=null; particles=[];
+  const type=document.getElementById('atk-type').value;
+  const sc=ATK[type];
+  const btn=document.getElementById('launch-btn');
+  const st=document.getElementById('atk-status');
+  btn.disabled=true;
+  st.style.color='#ff8c00'; st.textContent=`⚡ ${sc.freq}`;
+  log(`--- ${sc.name} ---`,'gold');
+  sc.logs.forEach(l=>log(l.msg,l.type,l.t));
+  sc.path.forEach((key,i)=>{
+    setTimeout(()=>{
+      hlNodes[key]='#ff3b3b';
+      if(i<sc.path.length-1){
+        const a=N[key], b=N[sc.path[i+1]];
+        if(a&&b) for(let k=0;k<5;k++) setTimeout(()=>packets.push({
+          x:a.x+(Math.random()-.5)*10,y:a.y+(Math.random()-.5)*10,
+          tx:b.x,ty:b.y,c:'#ff3b3b',t:0,atk:true}),k*60);
+      }
+      if(i===sc.path.length-1){
+        setTimeout(()=>{
+          triggerBlock(key,sc);
+          btn.disabled=false; st.style.color='#00e58a'; st.textContent='✓ Défense activée';
+          attacking=false;
+        },900);
+      }
+    },i*420);
+  });
+}
+
+function triggerBlock(key,sc){
+  blockedAt=key; hlNodes={}; hlNodes[key]='#ff3b3b';
+  hlNodes['soc']='#f43f5e'; hlNodes['siem']='#f43f5e'; hlNodes['ids_ips']='#f43f5e';
+  const fl=document.getElementById('flash');
+  fl.style.background='rgba(255,59,59,0.18)'; setTimeout(()=>fl.style.background='rgba(255,59,59,0)',200);
+  const n=N[key];
+  for(let i=0;i<50;i++){
+    const a=Math.random()*Math.PI*2, s=1.5+Math.random()*6;
+    particles.push({x:n.x,y:n.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,r:2+Math.random()*5,life:0.9+Math.random()*0.4});
+  }
+  setTimeout(()=>{
+    document.getElementById('alert-title').textContent=sc.title;
+    document.getElementById('alert-norm').textContent=sc.norm;
+    document.getElementById('alert-ptags').innerHTML=sc.pillars.map(p=>`<span class="ptag">🔒 ${p}</span>`).join('');
+    document.getElementById('alert-body').textContent=sc.body;
+    document.getElementById('alert-box').style.display='block';
+    document.getElementById('overlay').style.display='block';
+    log('🛑 ATTAQUE BLOQUÉE • Défenses actives','ok',200);
+  },700);
+}
+function closeAlert(){
+  document.getElementById('alert-box').style.display='none';
+  document.getElementById('overlay').style.display='none';
+  setTimeout(()=>{ hlNodes={}; blockedAt=null; },2000);
+}
+
+// ── SIDEBAR TOGGLE ─────────────────────────────────────────────────────
+function toggleSB(){
+  document.body.classList.toggle('sb-hidden');
+  document.getElementById('sidebar').classList.toggle('collapsed');
+  setTimeout(zReset,420);
+}
+
+// ── ZOOM / PAN ─────────────────────────────────────────────────────────
+function applyT(){ cv.style.transform=`translate(${panX}px,${panY}px) scale(${scale})`; cv.style.transformOrigin='top left'; }
+function zIn(){ scale=Math.min(scale*1.25,6); applyT(); }
+function zOut(){ scale=Math.max(scale*0.8,0.15); applyT(); }
+function zReset(){
+  const area=document.getElementById('canvas-area');
+  const aw=area.clientWidth, ah=area.clientHeight;
+  scale=Math.min(aw/W,ah/H)*0.97;
+  panX=(aw-W*scale)/2; panY=(ah-H*scale)/2;
+  applyT();
+}
+
+// Molette
+document.getElementById('canvas-area').addEventListener('wheel',e=>{
+  e.preventDefault();
+  const delta=e.deltaY<0?1.15:0.87;
+  const ns=Math.min(Math.max(scale*delta,0.15),6);
+  panX=e.clientX-(e.clientX-panX)*(ns/scale);
+  panY=e.clientY-(e.clientY-panY)*(ns/scale);
+  scale=ns; applyT();
+},{passive:false});
+
+// Drag
+cv.addEventListener('mousedown',e=>{ if(e.button!==0)return; dragging=true; lx=e.clientX; ly=e.clientY; cv.style.cursor='grabbing'; });
+window.addEventListener('mousemove',e=>{ if(!dragging)return; panX+=e.clientX-lx; panY+=e.clientY-ly; lx=e.clientX; ly=e.clientY; applyT(); });
+window.addEventListener('mouseup',()=>{ dragging=false; cv.style.cursor='grab'; });
+
+// ── TOOLTIP ────────────────────────────────────────────────────────────
+cv.addEventListener('mousemove',e=>{
+  if(dragging) return;
+  const rect=cv.getBoundingClientRect();
+  const sx=W/rect.width, sy=H/rect.height;
+  const mx=(e.clientX-rect.left)*sx, my=(e.clientY-rect.top)*sy;
+  let found=null;
+  Object.values(N).forEach(n=>{ const r=n.small?18:36,dx=mx-n.x,dy=my-n.y; if(dx*dx+dy*dy<r*r) found=n; });
+  if(found){
+    tip.style.display='block'; tip.style.left=(e.clientX+20)+'px'; tip.style.top=(e.clientY-20)+'px';
+    tip.style.borderColor=found.color;
+    tip.innerHTML=`
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+        <span style="font-size:26px;">${found.icon}</span>
+        <span style="color:${found.color};font-family:'Rajdhani',sans-serif;font-weight:700;font-size:15px;letter-spacing:1px;">${found.label.replace('\n',' — ')}</span>
+      </div>
+      <div style="border-left:3px solid ${found.color};padding-left:10px;margin-bottom:8px;color:#7a9ab8;font-size:10px;">${found.ip}</div>
+      <div style="margin-bottom:6px;font-size:10px;"><span style="color:var(--cyan);">📌 RÔLE :</span> ${found.role}</div>
+      <div style="margin-bottom:6px;font-size:10px;"><span style="color:var(--red);">🔒 PILIERS :</span> ${found.pillars.join(' • ')}</div>
+      <div style="margin-bottom:6px;font-size:10px;"><span style="color:var(--green);">🛡️ DÉFENSES :</span> ${found.defense}</div>
+      <div style="font-size:9px;color:var(--gold);">⚖️ ${found.ref}</div>`;
+  } else { tip.style.display='none'; }
+});
+
+window.addEventListener('load',()=>setTimeout(zReset,80));
+window.addEventListener('resize',zReset);
+</script>
+</body>
+</html>
